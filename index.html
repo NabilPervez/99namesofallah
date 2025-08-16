@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The 99 Names of Allah: An Interactive Exploration</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Calm & Peaceful -->
+    <!-- Application Structure Plan: The SPA is designed with a top-down narrative flow. It starts with a brief introduction, followed by a high-level, interactive dashboard view (a doughnut chart) that categorizes the 99 names into core themes. This allows users to grasp the overall structure of the divine attributes immediately. Below the chart, filter buttons provide another entry point for exploration. The main content area dynamically displays cards for each name based on the selected filter. Clicking a card opens a modal with detailed information. This structure was chosen to transform a long, linear text document into an interactive, user-driven experience. It avoids overwhelming the user by presenting high-level concepts first and allowing them to drill down into details on demand, which is more effective for learning and contemplation than a simple list. -->
+    <!-- Visualization & Content Choices: 1. Thematic Distribution -> Goal: Organize -> Viz: Doughnut Chart -> Interaction: Click on a segment to filter the names list -> Justification: A doughnut chart is excellent for showing the proportions of a whole, giving an immediate visual sense of how the divine attributes are grouped. The click interaction provides a seamless bridge from overview to detailed exploration. Implemented with Chart.js/Canvas. 2. Name Categories -> Goal: Organize -> Viz: Filter Buttons -> Interaction: Click to filter the names list -> Justification: Buttons offer a clear, traditional UI for filtering content, complementing the chart interaction. Implemented with HTML/CSS. 3. Name List -> Goal: Inform/Compare -> Viz: Dynamic Card Grid -> Interaction: Click a card to open a detail modal -> Justification: A grid of cards is a clean, scannable way to present the list of names. It shows key info (name, translation) without clutter. Implemented with dynamic HTML. 4. Detailed Information -> Goal: Inform -> Viz: Modal Window -> Interaction: Read content, close modal -> Justification: A modal focuses the user's attention on a single name's details without losing their place on the main page, which is crucial for a content-rich application. Implemented with HTML/CSS/JS. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #F5F5F5;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 450px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 400px;
+            }
+        }
+        .modal {
+            transition: opacity 0.25s ease;
+        }
+        .modal-content {
+            transition: transform 0.25s ease;
+        }
+    </style>
+</head>
+<body class="text-gray-800">
+
+    <div class="container mx-auto p-4 sm:p-6 md:p-8">
+
+        <header class="text-center my-8">
+            <h1 class="text-4xl md:text-5xl font-bold text-[#4A4A4A]">The 99 Names of Allah</h1>
+            <p class="text-lg text-[#7E8A97] mt-2">An Interactive Exploration of Asma ul Husna</p>
+        </header>
+
+        <section class="bg-white rounded-lg shadow-lg p-6 md:p-8 mb-12">
+            <p class="text-center text-gray-700 leading-relaxed max-w-3xl mx-auto">
+                The 99 names of Allah, known as Asma ul Husna (the most beautiful names), are attributes revealed in the Quran and Sunnah. Contemplating these names helps us understand the nature of the Divine and draw closer to Him. This application categorizes the names into core themes to facilitate reflection and study. Interact with the chart or filters below to begin your exploration.
+            </p>
+        </section>
+
+        <section class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-12">
+            <div class="lg:col-span-1 bg-white rounded-lg shadow-lg p-6">
+                <h2 class="text-2xl font-bold text-center text-[#4A4A4A] mb-4">Thematic Overview</h2>
+                <div class="chart-container">
+                    <canvas id="namesChart"></canvas>
+                </div>
+                 <p class="text-center mt-4 text-sm text-gray-600">Click on a section of the chart to filter the names by category.</p>
+            </div>
+            <div class="lg:col-span-2 bg-white rounded-lg shadow-lg p-6">
+                <h2 class="text-2xl font-bold text-center text-[#4A4A4A] mb-6">Explore by Category</h2>
+                <div id="filter-buttons" class="flex flex-wrap justify-center gap-3">
+                </div>
+            </div>
+        </section>
+
+        <main>
+            <h2 id="names-list-header" class="text-3xl font-bold text-center text-[#4A4A4A] mb-8">All Names</h2>
+            <div id="names-container" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+            </div>
+        </main>
+
+    </div>
+
+    <div id="modal" class="modal fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50 opacity-0 pointer-events-none">
+        <div id="modal-content" class="modal-content bg-white rounded-lg shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-8 transform scale-95">
+            <div class="flex justify-between items-start mb-4">
+                <div>
+                    <h2 id="modal-title" class="text-3xl font-bold text-[#4A4A4A]"></h2>
+                    <p id="modal-transliteration" class="text-lg text-[#7E8A97]"></p>
+                </div>
+                <button id="modal-close" class="text-3xl text-gray-500 hover:text-gray-800">&times;</button>
+            </div>
+            <div class="space-y-6">
+                <div class="text-right text-4xl font-semibold text-[#8DB38B]" id="modal-arabic"></div>
+                <div>
+                    <h3 class="font-bold text-lg text-[#4A4A4A] mb-1">Meaning</h3>
+                    <p id="modal-description" class="text-gray-700 leading-relaxed"></p>
+                </div>
+                <div>
+                    <h3 class="font-bold text-lg text-[#4A4A4A] mb-1">Arabic Root</h3>
+                    <p id="modal-arabic-root" class="text-gray-700 italic"></p>
+                </div>
+                <div>
+                    <h3 class="font-bold text-lg text-[#4A4A4A] mb-1">Mentions & References</h3>
+                    <div id="modal-quran-mentions" class="space-y-4"></div>
+                    <div id="modal-hadith-mentions" class="mt-4 space-y-4"></div>
+                </div>
+                <div>
+                    <h3 class="font-bold text-lg text-[#4A4A4A] mb-1">Reflection</h3>
+                    <p id="modal-reflection" class="text-gray-700 leading-relaxed"></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const namesData = [
+            { id: 1, name: "Ar-Rahman", arabic: "الرَّحْمَنُ", transliteration: "Ar-Rahman", translation: "The All-Merciful", category: "Mercy & Forgiveness",
+                description: "He who wills goodness and mercy for all His creatures. Allah is Ar-Rahmaan. He is the One who blesses all His creation with prosperity and devoid from disparity. He is most merciful, kind, and loving towards all creation. His Rahma is all inclusive and embraces all.",
+                arabic_root: "From the root ra-ha-mim (ر ح م), which has the following classical Arabic connotations: to have tenderness, gentleness, kindness, to love, to have mercy, to have pity, to show favor and goodness, to have all that is required for beneficence.",
+                quran_verses: [
+                    { arabic_text: "قُلِ ٱدۡعُواْ ٱللَّهَ أَوِ ٱدۡعُواْ ٱلرَّحۡمَٰنَۖ أَيّٗا مَّا تَدۡعُواْ فَلَهُ ٱلۡأَسۡمَآءُ ٱلۡحُسۡنَىٰۚ وَلَا تَجۡهَرۡ بِصَلَاتِكَ وَلَا تُخَافِتۡ بِهَا وَٱبۡتَغِ بَيۡنَ ذَٰلِكَ سَبِيلٗا", english_translation: "Say, “Call upon Allah or call upon the Most Merciful. Whichever [name] you call – to Him belong the best names.” And do not recite [too] loudly in your prayer or [too] quietly but seek between that an [intermediate] way.” — (Qur'an 17:110)" },
+                    { arabic_text: "كَتَبَ عَلَىٰ نَفْسِهِ ٱلرَّحْمَةَ", english_translation: "\"My mercy encompasses all things\" — (Qur'an 6:12)"}
+                ],
+                hadith: [
+                    { text: "Verily, Allah has one hundred portions of mercy. From one portion the creation has been given mercy by virtue of which there is mutual love between the people and ninety-nine portions are reserved for the Day of Resurrection.", source: "Sahih Muslim 2753" },
+                    { text: "Those who are merciful will be shown mercy by the Most Merciful. Be merciful to those on the earth and the One in the heavens will have mercy upon you.", source: "Sunan al-Tirmidhi 1924" }
+                ],
+                reflection: "The belief in Allah's mercy is beneficial to a believer because it causes an individual to reflect on their ability to be merciful themselves. As the Prophet (ﷺ) said, “Allah will not be merciful to those who are not merciful to mankind.” This encourages a believer to do good and to act with virtue so that they can receive the mercy of their Lord. The Prophet (ﷺ) also said, “Allah is more kind to His servants than this woman is to her child.” This illustrates that Allah's mercy is vast and is greater than a mother's love for her child. In Imam Zarruq's book, The loftiest goal in elucidating Allah's most beautiful names, he recommends attaching oneself to this name through 'fellowship, hope, behaving with extreme affection because of firm trust in His affection.' We, too, require His mercy and grace in all matters. Begin every task by calling upon Ar-Rahman through the phrase, 'Bismillah Hir-Rahman Nir-Rahim,' which means 'In the name of God, The Most Gracious, The Most Merciful.'"
+            },
+            { id: 2, name: "Ar-Rahim", arabic: "الرَّحِيمُ", transliteration: "Ar-Rahim", translation: "The Especially Merciful", category: "Mercy & Forgiveness",
+                description: "While Ar-Rahman's mercy is for all of creation, Ar-Rahim's mercy is a specific, special mercy reserved for the believers. It's a continuous, protective compassion that grants success, guidance, and peace.",
+                arabic_root: "From the root ra-ha-mim (ر ح م), which denotes boundless kindness and compassion. The name Ar-Rahim is an intense form of this root, emphasizing a personal and specific mercy that is continuously bestowed.",
+                quran_verses: [
+                    { arabic_text: "وَإِلَٰهُكُمْ إِلَٰهٌ وَاحِدٌ لَّا إِلَٰهَ إِلَّا هُوَ الرَّحْمَٰنُ الرَّحِيمُ", english_translation: "And your god is one God; there is no deity except Him, the Entirely Merciful, the Especially Merciful.” — (Qur'an 2:163)" }
+                ],
+                hadith: [
+                    { text: "Allah has one hundred parts of mercy. One part is for the creation, and ninety-nine are with Him for the Day of Judgment. The people of Paradise will enter Paradise by Allah’s mercy and not by their deeds.", source: "Sahih Al-Bukhari" }
+                ],
+                reflection: "This name teaches us about a more intimate, personal relationship with Allah. While Ar-Rahman’s mercy is for all, Ar-Rahim’s mercy is for those who strive to please Him. This encourages believers to have hope and confidence that their sincere efforts will be met with divine favor. This is the mercy we seek in our prayers, as it is the mercy that guides us, protects us, and ultimately leads us to Paradise."
+            },
+            { id: 3, name: "Al-Malik", arabic: "الْمَلِكُ", transliteration: "Al-Malik", translation: "The King, The Sovereign", category: "Power & Sovereignty",
+                description: "Al-Malik is the absolute ruler and owner of the entire universe, with complete and undisputed sovereignty. He has the authority to command and forbid, and there is no one who can challenge His decrees.",
+                arabic_root: "From the root ma-la-ka (م ل ك), meaning to own, possess, rule, or reign. This root conveys the concepts of ownership, power, and ultimate authority.",
+                quran_verses: [
+                    { arabic_text: "فَتَعَالَى اللَّهُ الْمَلِكُ الْحَقُّ لَا إِلَٰهَ إِلَّا هُوَ رَبُّ الْعَرْشِ الْكَرِيمِ", english_translation: "So exalted is Allah, Al-Malik, The Truth; there is no deity except Him, Lord of the Noble Throne.” — (Qur'an 23:116)" }
+                ],
+                hadith: [
+                    { text: "Allah will grasp the earth on the Day of Resurrection, and the heavens will be rolled up in His Right Hand. Then He will say, 'I am the King. Where are the kings of the earth?'", source: "Sahih Al-Bukhari" }
+                ],
+                reflection: "Understanding Al-Malik helps a believer recognize that their true king is Allah alone. This instills a sense of humility and a clear purpose. A person who comprehends this name submits to Allah's will, knowing that all power and authority reside with Him. It frees the heart from seeking validation or power from others and directs all reliance and hope to the true Sovereign."
+            },
+            { id: 4, name: "Al-Quddus", arabic: "الْقُدُّوسُ", transliteration: "Al-Quddus", translation: "The Holy, The Pure", category: "Perfection & Purity",
+                description: "Al-Quddus is the One who is absolutely pure and free from all imperfections, faults, or flaws. He is transcendent beyond human perception and imagination.",
+                arabic_root: "From the root qad-da-sa (ق د س), which means to be pure, holy, sacred, or to be sanctified. It implies freedom from all flaws, both physical and conceptual.",
+                quran_verses: [
+                    { arabic_text: "هُوَ اللَّهُ الَّذِي لَا إِلَٰهَ إِلَّا هُوَ الْمَلِكُ الْقُدُّوسُ السَّلَامُ الْمُؤْمِنُ الْمُهَيْمِنُ الْعَزِيزُ الْجَبَّارُ الْمُتَكَبِّرُ", english_translation: "He is Allah, other than whom there is no deity, Al-Malik, Al-Quddus, As-Salam...” — (Qur'an 59:23)" }
+                ],
+                hadith: [
+                    { text: "The Prophet (ﷺ) used to say in his bowing and prostration, 'Subbuhun Quddusun Rabbul-Malaikati war-Ruh.' (The All-Glorious, The All-Holy, Lord of the angels and the Spirit).", source: "Sahih Muslim" }
+                ],
+                reflection: "This name encourages us to strive for purity in our own lives—not just physical cleanliness, but also purity of heart, intention, and action. It reminds us that Allah is far above any worldly flaw or human failing, and that our worship must be directed to Him alone, in His perfect holiness. Contemplating Al-Quddus helps us seek a deep and genuine connection with a Being of absolute purity and perfection."
+            },
+            { id: 5, name: "As-Salam", arabic: "السَّلاَمُ", transliteration: "As-Salam", translation: "The Source of Peace", category: "Perfection & Purity",
+                description: "As-Salam is the One who is perfect and free from any deficiency. He is the ultimate source of peace, safety, and tranquility, and He grants peace to His creation.",
+                arabic_root: "From the root sa-la-ma (س ل م), meaning to be safe, secure, sound, or free from defect. It is the same root for the word 'Islam' (submission to God) and 'Salam' (peace).",
+                quran_verses: [
+                    { arabic_text: "هُوَ اللَّهُ الَّذِي لَا إِلَٰهَ إِلَّا هُوَ الْمَلِكُ الْقُدُّوسُ السَّلَامُ الْمُؤْمِنُ الْمُهَيْمِنُ الْعَزِيزُ الْجَبَّارُ الْمُتَكَبِّرُ", english_translation: "He is Allah, other than whom there is no deity... As-Salam...” — (Qur'an 59:23)" }
+                ],
+                hadith: [
+                    { text: "The Prophet (ﷺ) would say after every prayer, 'Allahumma Anta As-Salam wa minka As-Salam tabarakta ya Dhal-Jalali wal-Ikram.' (O Allah, You are As-Salam, and from You comes all peace. Blessed are You, O Possessor of Majesty and Honor).", source: "Sahih Muslim" }
+                ],
+                reflection: "In a world filled with chaos and uncertainty, As-Salam provides a profound sense of security and solace. By calling upon this name, a believer acknowledges that true peace can only be found through submission to Allah and reliance on Him. It teaches us to seek peace not just in our external environment but also within our hearts and souls, knowing that He is the ultimate source of all tranquility."
+            },
+            { id: 6, name: "Al-Mu'min", arabic: "الْمُؤْمِنُ", transliteration: "Al-Mu'min", translation: "The Giver of Faith", category: "Protection & Guidance",
+                description: "Al-Mu'min is the One who gives faith to His servants and provides security from His punishment. He confirms His promises and gives peace and security to those who believe in Him.",
+                arabic_root: "From the root a-ma-na (أ م ن), meaning to be safe, secure, or protected. It also means to believe, to have faith, or to confirm. This name highlights Allah as the ultimate guarantor of safety and belief.",
+                quran_verses: [
+                    { arabic_text: "هُوَ اللَّهُ الَّذِي لَا إِلَٰهَ إِلَّا هُوَ الْمَلِكُ الْقُدُّوسُ السَّلَامُ الْمُؤْمِنُ الْمُهَيْمِنُ الْعَزِيزُ الْجَبَّارُ الْمُتَكَبِّرُ", english_translation: "He is Allah, other than whom there is no deity... Al-Mu'min...” — (Qur'an 59:23)" }
+                ],
+                hadith: [
+                    { text: "A believer is a person from whose tongue and hands the other Muslims are safe.", source: "Sahih Al-Bukhari" }
+                ],
+                reflection: "This name is a source of immense comfort for a believer. It assures them that the source of their faith and security is Allah. It reminds us that our faith is a gift from Him and that we should strive to live a life that reflects this gift by being trustworthy and a source of security for others. Just as Allah is Al-Mu'min, we should also be a source of peace and trust for those around us."
+            },
+            { id: 7, name: "Al-Muhaymin", arabic: "الْمُهَيْمِنُ", transliteration: "Al-Muhaymin", translation: "The Protector", category: "Protection & Guidance",
+                description: "Al-Muhaymin is the One who watches over, protects, and controls all of creation. He is the guardian and preserver of everything, and nothing is beyond His all-encompassing supervision.",
+                arabic_root: "From the root ha-ma-na (ه ي م ن), meaning to protect, to watch over, to oversee, or to be a guardian. This name implies complete control and oversight of all things.",
+                quran_verses: [
+                    { arabic_text: "وَمُهَيْمِنًا عَلَيْهِ", english_translation: "And as a guardian over it.” — (Qur'an 5:48)" }
+                ],
+                hadith: [
+                    { text: "Allah is the Giver of sustenance to all of His creation, and none can harm or benefit unless He wills it.", source: "Related in various collections" }
+                ],
+                reflection: "Al-Muhaymin provides a profound sense of security. Knowing that Allah is the ultimate Protector and Guardian means that a believer can place their full trust in Him. This name helps us understand that we are not alone; Allah watches over us and protects us from all harm. It encourages us to submit to His will, as He is the one who holds ultimate control and power over everything."
+            },
+            { id: 8, name: "Al-Aziz", arabic: "الْعَزِيزُ", transliteration: "Al-Aziz", translation: "The All-Mighty", category: "Power & Sovereignty",
+                description: "Al-Aziz is the One who is glorious, noble, and unconquerable. His might and power are absolute, and nothing can overpower or challenge Him.",
+                arabic_root: "From the root a-za-za (ع ز ز), meaning to be powerful, strong, mighty, or noble. The name Al-Aziz signifies a unique and unmatched power that no one can overcome.",
+                quran_verses: [
+                    { arabic_text: "وَكَفَىٰ بِاللَّهِ عَلِيمًا عَزِيزًا", english_translation: "And sufficient is Allah as All-Knowing, All-Mighty.” — (Qur'an 4:158)" }
+                ],
+                hadith: [
+                    { text: "The Prophet (ﷺ) used to say after prayer, 'Subhan Allah, Walhamdulillah, Wa la ilaha illa Allah, Wallahu Akbar...' and he would say, 'wa huwal 'azizul hakim' (And He is Al-Aziz, The Wise).", source: "Tirmidhi" }
+                ],
+                reflection: "Al-Aziz reminds us of Allah's unparalleled strength. In times of weakness or fear, a believer can turn to Al-Aziz, knowing that He has the power to overcome any difficulty. This name instills a sense of courage and defiance against oppression, as a believer knows that their Lord is the All-Mighty and that ultimate victory is with Him."
+            },
+            { id: 9, name: "Al-Jabbar", arabic: "الْجَبَّارُ", transliteration: "Al-Jabbar", translation: "The Compeller, The Restorer", category: "Power & Sovereignty",
+                description: "Al-Jabbar has two primary meanings. He is the Compeller, who can compel His creation to follow His will. He is also the Restorer, who mends what is broken and restores what is lacking.",
+                arabic_root: "From the root ja-ba-ra (ج ب ر), meaning to compel, to restore, to mend, or to be high and mighty. This name uniquely combines the concepts of overpowering force and restorative healing.",
+                quran_verses: [
+                    { arabic_text: "هُوَ اللَّهُ الَّذِي لَا إِلَٰهَ إِلَّا هُوَ الْمَلِكُ الْقُدُّوسُ السَّلَامُ الْمُؤْمِنُ الْمُهَيْمِنُ الْعَزِيزُ الْجَبَّارُ الْمُتَكَبِّرُ", english_translation: "He is Allah, other than whom there is no deity... Al-Jabbar...” — (Qur'an 59:23)" }
+                ],
+                hadith: [
+                    { text: "The Prophet (ﷺ) used to say between the two prostrations in prayer, 'Rabbighfirli, warhamni, wajburni...' (O my Lord, forgive me, have mercy on me, and restore me).", source: "Tirmidhi" }
+                ],
+                reflection: "This name is a powerful source of hope. For a person feeling broken, lost, or in despair, Al-Jabbar is the restorer who can mend their heart and situation. It also reminds us that Allah's will is absolute. This dual meaning teaches us to surrender to His will, knowing that even in difficult circumstances, He has the power to heal and restore us to a better state."
+            },
+            { id: 10, name: "Al-Mutakabbir", arabic: "الْمُتَكَبِّرُ", transliteration: "Al-Mutakabbir", translation: "The Majestic", category: "Power & Sovereignty",
+                description: "Al-Mutakabbir is the One who is supremely great and possesses all greatness. It is His right alone to be great, and all other beings are humbled before His majesty.",
+                arabic_root: "From the root ka-ba-ra (ك ب ر), meaning to be great or big. Al-Mutakabbir signifies the one who has the sole right to be proud and majestic, as His greatness is absolute and unmatched.",
+                quran_verses: [
+                    { arabic_text: "هُوَ اللَّهُ الَّذِي لَا إِلَٰهَ إِلَّا هُوَ الْمَلِكُ الْقُدُّوسُ السَّلَامُ الْمُؤْمِنُ الْمُهَيْمِنُ الْعَزِيزُ الْجَبَّارُ الْمُتَكَبِّرُ", english_translation: "He is Allah, other than whom there is no deity... Al-Mutakabbir.” — (Qur'an 59:23)" }
+                ],
+                hadith: [
+                    { text: "Allah said: 'Majesty is My cloak and pride is My lower garment, and I will throw anyone who vies with Me for them into the Fire.'", source: "Sahih Muslim" }
+                ],
+                reflection: "This name teaches us the difference between true greatness and worldly arrogance. Only Allah is truly great and majestic. For a believer, this name inspires awe and humility. It reminds us that any form of pride or arrogance in a human being is a violation of this divine attribute and a form of associating partners with Allah. We must humble ourselves before Al-Mutakabbir, for our greatness lies only in our submission to Him."
+            },
+            { id: 11, name: "Al-Khaliq", arabic: "الْخَالِقُ", transliteration: "Al-Khaliq", translation: "The Creator", category: "Creation & Sustenance",
+                description: "Al-Khaliq is the One who brings all things into existence from nothing. He creates without any model or pre-existing material, shaping and designing all of creation according to His will.",
+                arabic_root: "From the root kha-la-qa (خ ل ق), meaning to create from nothing, to determine, or to originate. This name emphasizes Allah's unique ability to originate and bring into being.",
+                quran_verses: [
+                    { arabic_text: "ذَٰلِكُمُ اللَّهُ رَبُّكُمْ خَالِقُ كُلِّ شَيْءٍ لَّا إِلَٰهَ إِلَّا هُوَ فَأَنَّىٰ تُؤْفَكُونَ", english_translation: "That is Allah, your Lord; the Creator of all things, there is no deity except Him, so how are you deluded?” — (Qur'an 6:102)" }
+                ],
+                hadith: [
+                    { text: "Allah created the creation, and when He had finished it, kinship stood up and said, 'This is the standing of one who seeks refuge with You from being cut off.' He said, 'Yes.'", source: "Sahih Muslim" }
+                ],
+                reflection: "Al-Khaliq reminds us that everything we see and experience is a manifestation of Allah's creative power. It encourages us to reflect on the universe and its intricate design, which are a testament to His existence and power. This name strengthens a believer's faith by demonstrating that there is no power or ability to create except from Allah alone."
+            },
+            { id: 12, name: "Al-Bari'", arabic: "الْبَارِئُ", transliteration: "Al-Bari'", translation: "The Evolver", category: "Creation & Sustenance",
+                description: "Al-Bari' is the One who designs, fashions, and brings forth creation from non-existence. This name emphasizes His power to create and form living beings in their perfect and distinct forms.",
+                arabic_root: "From the root ba-ra-a (ب ر أ), meaning to evolve, to create, or to form. This name is particularly used for the creation of living beings and the perfect fashioning of their forms.",
+                quran_verses: [
+                    { arabic_text: "هُوَ اللَّهُ الْخَالِقُ الْبَارِئُ الْمُصَوِّرُ", english_translation: "He is Allah, the Creator, the Evolver, the Fashioner.” — (Qur'an 59:24)" }
+                ],
+                hadith: [
+                    { text: "Allah created Adam from a handful of dust from all over the world, so the children of Adam are like the earth.", source: "Ahmad" }
+                ],
+                reflection: "Al-Bari' teaches us to appreciate the diversity and perfection of creation. Every living being, from a tiny ant to a complex human, is a unique masterpiece fashioned by Al-Bari'. This name inspires us to reflect on our own physical forms and the miraculous way we were created, leading to greater gratitude and humility."
+            },
+            { id: 13, name: "Al-Musawwir", arabic: "الْمُصَوِّرُ", transliteration: "Al-Musawwir", translation: "The Fashioner", category: "Creation & Sustenance",
+                description: "Al-Musawwir is the One who shapes and perfects the forms and images of His creation. This name signifies His ability to fashion everything in its unique and beautiful form.",
+                arabic_root: "From the root sa-wa-ra (ص و ر), meaning to shape, to form, to fashion, or to design. This name highlights Allah's role as the artist and designer of the universe.",
+                quran_verses: [
+                    { arabic_text: "هُوَ اللَّهُ الْخَالِقُ الْبَارِئُ الْمُصَوِّرُ ۖ لَهُ الْأَسْمَاءُ الْحُسْنَىٰ", english_translation: "He is Allah, the Creator, the Evolver, the Fashioner; to Him belong the best names.” — (Qur'an 59:24)" }
+                ],
+                hadith: [
+                    { text: "On the Day of Resurrection, a neck will emerge from the Fire that has two eyes that see, two ears that hear, and a tongue that speaks. It will say, 'I have been commanded to deal with three: with every arrogant tyrant, with every person who called upon another deity along with Allah, and with the image makers.'", source: "Tirmidhi" }
+                ],
+                reflection: "Al-Musawwir teaches us that every form is a result of Allah's divine artistry. This encourages us to look at creation with a sense of awe and wonder. It also reminds us that we should not seek to imitate this divine attribute by creating images of living beings, as this is an attempt to compete with the unique power of Al-Musawwir."
+            },
+            { id: 14, name: "Al-Ghaffar", arabic: "الْغَفَّارُ", transliteration: "Al-Ghaffar", translation: "The Forgiver", category: "Mercy & Forgiveness",
+                description: "Al-Ghaffar is the One who continuously and repeatedly forgives sins. This name emphasizes the vastness of His forgiveness, which can cover and pardon a person's sins, no matter how great.",
+                arabic_root: "From the root gha-fa-ra (غ ف ر), meaning to forgive, to pardon, or to cover sins. The form 'Ghaffar' implies a continuous and frequent act of forgiveness.",
+                quran_verses: [
+                    { arabic_text: "وَإِنِّي لَغَفَّارٌ لِّمَن تَابَ وَآمَنَ وَعَمِلَ صَالِحًا ثُمَّ اهْتَدَىٰ", english_translation: "But indeed, I am Forgiving to him who repents, believes, and does righteousness...“ — (Qur'an 20:82)" }
+                ],
+                hadith: [
+                    { text: "Allah said: 'O son of Adam, as long as you invoke Me and place your hope in Me, I will forgive you for what you have done and I do not care.'", source: "Tirmidhi" }
+                ],
+                reflection: "Al-Ghaffar provides immense hope to a believer who has fallen into sin. It assures us that no matter how many times we have sinned, Allah is ready to forgive us as long as we sincerely repent. This name encourages us to never lose hope in Allah's mercy and to always turn back to Him in times of regret."
+            },
+            { id: 15, name: "Al-Qahhar", arabic: "الْقَهَّارُ", transliteration: "Al-Qahhar", translation: "The Subduer", category: "Power & Sovereignty",
+                description: "Al-Qahhar is the One who has complete power to subdue and dominate everything. Nothing can escape His grasp, and all of creation is submissive to His will.",
+                arabic_root: "From the root qa-ha-ra (ق ه ر), meaning to subdue, to conquer, or to overpower. The name Al-Qahhar signifies absolute and irresistible power.",
+                quran_verses: [
+                    { arabic_text: "قُلْ مَن رَّبُّ السَّمَاوَاتِ وَالْأَرْضِ قُلِ اللَّهُ ۚ قُلْ أَفَاتَّخَذْتُم مِّن دُونِهِ أَوْلِيَاءَ لَا يَمْلِكُونَ لِأَنفُسِهِمْ نَفْعًا وَلَا ضَرًّا ۚ قُلْ هَلْ يَسْتَوِي الْأَعْمَىٰ وَالْبَصِيرُ", english_translation: "Say, 'Who is Lord of the heavens and earth?' Say, 'Allah.' Say, 'Have you then taken besides Him allies who do not possess for themselves [the power of] benefit or harm?' Say, 'Is the blind equivalent to the seeing?'” — (Qur'an 13:16)" }
+                ],
+                hadith: [
+                    { text: "Allah's Messenger (ﷺ) said, 'By the One in Whose hand is my soul, the world will not come to an end until a man from my household appears and fills it with justice as it was filled with oppression.'", source: "Sunan Abu Dawud" }
+                ],
+                reflection: "Al-Qahhar teaches us that we should not fear worldly powers, for all power belongs to Allah. This name instills courage in a believer, knowing that Allah can overcome any enemy and subdue any tyrant. It reminds us that no matter how powerful someone seems, they are ultimately subject to the will of Al-Qahhar."
+            },
+            { id: 16, name: "Al-Wahhab", arabic: "الْوَهَّابُ", transliteration: "Al-Wahhab", translation: "The Bestower", category: "Creation & Sustenance",
+                description: "Al-Wahhab is the One who generously gives gifts and blessings without expecting anything in return. He bestows His favors freely and without measure.",
+                arabic_root: "From the root wa-ha-ba (و ه ب), meaning to give, to grant, or to bestow as a gift. The form 'Wahhab' signifies a constant and generous bestower of gifts.",
+                quran_verses: [
+                    { arabic_text: "رَبَّنَا لَا تُزِغْ قُلُوبَنَا بَعْدَ إِذْ هَدَيْتَنَا وَهَبْ لَنَا مِن لَّدُنكَ رَحْمَةً ۚ إِنَّكَ أَنتَ الْوَهَّابُ", english_translation: "Our Lord, let not our hearts deviate after You have guided us and grant us from Yourself mercy. Indeed, You are Al-Wahhab.” — (Qur'an 3:8)" }
+                ],
+                hadith: [
+                    { text: "Allah is Generous and loves generosity, and He loves the highest manners and dislikes low manners.", source: "Bayhaqi" }
+                ],
+                reflection: "This name teaches us to be grateful for the countless blessings we have. It reminds us that everything we possess is a gift from Allah, from our health to our wealth to our family. It also encourages us to be generous with others, just as Allah has been generous with us, knowing that He is the source of all gifts."
+            },
+            { id: 17, name: "Ar-Razzaq", arabic: "الرَّزَّاقُ", transliteration: "Ar-Razzaq", translation: "The Provider", category: "Creation & Sustenance",
+                description: "Ar-Razzaq is the One who provides sustenance and livelihood to all of His creation, both physically and spiritually. He sustains all beings, from the smallest insect to the largest whale.",
+                arabic_root: "From the root ra-za-qa (ر ز ق), meaning to provide sustenance, to supply, or to give. The name 'Razzaq' signifies a continuous and abundant provider.",
+                quran_verses: [
+                    { arabic_text: "إِنَّ اللَّهَ هُوَ الرَّزَّاقُ ذُو الْقُوَّةِ الْمَتِينُ", english_translation: "Indeed, it is Allah who is Ar-Razzaq, Al-Qawi, Al-Matin.” — (Qur'an 51:58)" }
+                ],
+                hadith: [
+                    { text: "If you were to rely upon Allah with the reliance He deserves, He would provide for you just as He provides for the birds. They leave in the morning with empty stomachs and return in the evening with full stomachs.", source: "Tirmidhi" }
+                ],
+                reflection: "Ar-Razzaq instills a sense of trust and contentment in a believer. It reminds us that our provision is guaranteed by Allah and that we should not worry about our sustenance. This name encourages us to strive and work hard while placing our ultimate trust in Allah, knowing that He is the ultimate Provider for all of creation."
+            },
+            { id: 18, name: "Al-Fattah", arabic: "الْفَتَّاحُ", transliteration: "Al-Fattah", translation: "The Opener", category: "Creation & Sustenance",
+                description: "Al-Fattah is the One who opens the doors of mercy, sustenance, and success for His servants. He also opens the way to solving problems and relieving distress.",
+                arabic_root: "From the root fa-ta-ha (ف ت ح), meaning to open, to grant victory, or to judge. The name Al-Fattah signifies the one who opens and provides a path to success.",
+                quran_verses: [
+                    { arabic_text: "قُلْ يَجْمَعُ بَيْنَنَا رَبُّنَا ثُمَّ يَفْتَحُ بَيْنَنَا بِالْحَقِّ ۗ وَهُوَ الْفَتَّاحُ الْعَلِيمُ", english_translation: "Say, 'Our Lord will bring us together; then He will judge between us in truth. And He is Al-Fattah, Al-'Alim.'” — (Qur'an 34:26)" }
+                ],
+                hadith: [
+                    { text: "When you enter a mosque, say, 'Allahumma aftah li abwaba rahmatik.' (O Allah, open for me the doors of Your mercy).", source: "Muslim" }
+                ],
+                reflection: "Al-Fattah is a name of great hope. When we face difficulties or closed doors in our lives, we can call upon Al-Fattah, knowing that He has the power to open them for us. This name reminds us that success, relief from distress, and victory ultimately come from Allah alone. It encourages a believer to rely on Him in all matters, big or small."
+            },
+            { id: 19, name: "Al-'Alim", arabic: "الْعَلِيمُ", transliteration: "Al-'Alim", translation: "The All-Knowing", category: "Knowledge & Wisdom",
+                description: "Al-'Alim is the One who possesses perfect and comprehensive knowledge of everything. He knows what is hidden and what is apparent, the past, the present, and the future.",
+                arabic_root: "From the root a-li-ma (ع ل م), meaning to know, to be aware, to perceive. The name 'Alim' signifies complete and perfect knowledge.",
+                quran_verses: [
+                    { arabic_text: "وَعِنْدَهُ مَفَاتِحُ الْغَيْبِ لَا يَعْلَمُهَا إِلَّا هُوَ ۚ وَيَعْلَمُ مَا فِي الْبَرِّ وَالْبَحْرِ ۚ وَمَا تَسْقُطُ مِن وَرَقَةٍ إِلَّا يَعْلَمُهَا", english_translation: "And with Him are the keys of the unseen; none knows them except Him. And He knows what is on the land and in the sea. Not a leaf falls but that He knows it.” — (Qur'an 6:59)" }
+                ],
+                hadith: [
+                    { text: "Allah's Messenger (ﷺ) said, 'A woman was punished for a cat which she imprisoned until it died. She entered Hell because of it. She did not feed it or give it water when she imprisoned it, nor did she let it free to eat from the vermin of the earth.'", source: "Bukhari" }
+                ],
+                reflection: "Al-'Alim reminds us that Allah's knowledge is absolute. This instills a sense of accountability and consciousness in a believer, as they know that every thought, action, and intention is known to Allah. It also provides comfort, knowing that Allah understands our struggles and knows what is best for us, even when we don't. We should always seek knowledge from Him, as He is the ultimate source of all wisdom."
+            },
+            { id: 26, name: "As-Sami'", arabic: "السَّمِيعُ", transliteration: "As-Sami'", translation: "The All-Hearing", category: "Knowledge & Wisdom",
+                description: "As-Sami' is the One who hears all sounds, whether loud or soft, and knows every secret thought. Nothing can escape His hearing.",
+                arabic_root: "From the root sa-mi-a (س م ع), meaning to hear, to listen, or to pay attention. The name As-Sami' signifies a hearing that is all-encompassing and perfect.",
+                quran_verses: [
+                    { arabic_text: "وَمَا أَنَا بِظَلَّامٍ لِّلْعَبِيدِ ۚ فَإِنَّهُ سَمِيعٌ بَصِيرٌ", english_translation: "And I am not unjust to the servants. So indeed, He is All-Hearing, All-Seeing.” — (Qur'an 40:20)" }
+                ],
+                hadith: [
+                    { text: "Allah's Messenger (ﷺ) said, 'When a man says in his prayer, 'Allahu Akbar' (Allah is the greatest), Allah says, 'My servant has glorified Me.' When he says, 'Alhamdulillah' (Praise be to Allah), Allah says, 'My servant has praised Me.'", source: "Muslim" }
+                ],
+                reflection: "As-Sami' provides comfort to a believer, knowing that Allah hears every single prayer and supplication. It encourages us to be sincere in our prayers, knowing that our words are not lost but are heard and acknowledged. It also reminds us that we should be mindful of our words, as everything we say is heard by Allah."
+            },
+            { id: 27, name: "Al-Basir", arabic: "الْبَصِيرُ", transliteration: "Al-Basir", translation: "The All-Seeing", category: "Knowledge & Wisdom",
+                description: "Al-Basir is the One who sees everything, no matter how small or hidden. His sight is not limited by time, space, or any physical barrier.",
+                arabic_root: "From the root ba-sa-ra (ب ص ر), meaning to see, to perceive, or to be insightful. The name Al-Basir signifies a vision that is all-encompassing and perfect.",
+                quran_verses: [
+                    { arabic_text: "إِنَّ اللَّهَ بِمَا تَعْمَلُونَ بَصِيرٌ", english_translation: "Indeed, Allah is All-Seeing of what you do.” — (Qur'an 49:18)" }
+                ],
+                hadith: [
+                    { text: "Fear Allah and be just to your children.", source: "Al-Bukhari" }
+                ],
+                reflection: "Al-Basir reminds us that Allah sees every single action, both good and bad. This instills a sense of accountability and encourages us to do good, as we know that our deeds are not hidden from Him. It also provides comfort, knowing that He sees our struggles and our sincere efforts, and that our rewards are with Him."
+            },
+            { id: 28, name: "Al-Hakam", arabic: "الْحَكَمُ", transliteration: "Al-Hakam", translation: "The Judge", category: "Justice & Judgment",
+                description: "Al-Hakam is the One who is the ultimate and perfect judge. He makes the final and decisive judgment in all matters, and His judgment is always just and true.",
+                arabic_root: "From the root ha-ka-ma (ح ك م), meaning to judge, to rule, or to decide. The name Al-Hakam signifies the ultimate authority in all matters.",
+                quran_verses: [
+                    { arabic_text: "أَلَيْسَ اللَّهُ بِأَحْكَمِ الْحَاكِمِينَ", english_translation: "Is not Allah the most just of judges?” — (Qur'an 95:8)" }
+                ],
+                hadith: [
+                    { text: "The Prophet (ﷺ) said, 'Allah is the Judge, and judgment is His alone.'", source: "Abu Dawud" }
+                ],
+                reflection: "Al-Hakam teaches us to trust in Allah's ultimate justice. When we feel that we have been wronged, we can turn to Al-Hakam, knowing that He will ultimately bring about justice. This name reminds us that all worldly courts and judges are fallible, but Allah's judgment is perfect and final. It encourages us to submit to His decrees and to be just in our own dealings with others."
+            },
+            { id: 29, name: "Al-'Adl", arabic: "الْعَدْلُ", transliteration: "Al-'Adl", translation: "The Just", category: "Justice & Judgment",
+                description: "Al-'Adl is the One who is completely fair and dispenses justice in all matters. His actions are perfectly balanced and free from any injustice or bias.",
+                arabic_root: "From the root a-da-la (ع د ل), meaning to be just, to be fair, or to be equitable. The name Al-'Adl signifies perfect and absolute justice.",
+                quran_verses: [
+                    { arabic_text: "وَتَمَّتْ كَلِمَتُ رَبِّكَ صِدْقًا وَعَدْلًا ۚ لَّا مُبَدِّلَ لِكَلِمَاتِهِ", english_translation: "And the word of your Lord has been fulfilled in truth and in justice. None can alter His words.” — (Qur'an 6:115)" }
+                ],
+                hadith: [
+                    { text: "The Prophet (ﷺ) said, 'No one can enter Paradise from his deeds except by Allah's mercy.'", source: "Bukhari" }
+                ],
+                reflection: "Al-'Adl provides reassurance to a believer, knowing that Allah's justice is perfect. This name encourages us to be just in our own lives, in our dealings with others, and in our judgments. It reminds us that we should strive to be fair and equitable, as this is a divine attribute. It also reminds us that on the Day of Judgment, we will be judged with perfect justice."
+            },
+            { id: 32, name: "Al-Halim", arabic: "الْحَلِيمُ", transliteration: "Al-Halim", translation: "The Forbearing", category: "Mercy & Forgiveness",
+                description: "Al-Halim is the One who is patient and does not hasten to punish those who disobey Him. He is forbearing and clement, giving people a chance to repent.",
+                arabic_root: "From the root ha-la-ma (ح ل م), meaning to be forbearing, to be patient, or to be clement. This name signifies a deep sense of patience and mercy.",
+                quran_verses: [
+                    { arabic_text: "وَاعْلَمُوا أَنَّ اللَّهَ غَفُورٌ حَلِيمٌ", english_translation: "And know that Allah is All-Forgiving, All-Forbearing.” — (Qur'an 2:235)" }
+                ],
+                hadith: [
+                    { text: "Allah's Messenger (ﷺ) said, 'No one is more patient than Allah in hearing the harm that people say. They attribute a son to Him, and He still gives them provision and safety.'", source: "Bukhari" }
+                ],
+                reflection: "Al-Halim teaches us to be patient and forgiving with others. It reminds us that if Allah is forbearing with us, despite our many sins, then we should also be forbearing with others. This name encourages us to control our anger and to show kindness and patience to those who may have wronged us. It is a powerful reminder that our patience is a reflection of Allah's patience with us."
+            },
+            { id: 34, name: "Al-Ghafur", arabic: "الْغَفُورُ", transliteration: "Al-Ghafur", translation: "The All-Forgiving", category: "Mercy & Forgiveness",
+                description: "Al-Ghafur is the One who is ever-forgiving and overlooks the sins of His servants. His forgiveness is so vast that it can cover any sin, no matter how great.",
+                arabic_root: "From the root gha-fa-ra (غ ف ر), meaning to forgive, to pardon, or to cover sins. The form 'Ghafur' is an intensive form, signifying an abundance of forgiveness.",
+                quran_verses: [
+                    { arabic_text: "إِنَّ اللَّهَ كَانَ عَفُوًّا غَفُورًا", english_translation: "Indeed, Allah is ever Pardoning and Forgiving.” — (Qur'an 4:43)" }
+                ],
+                hadith: [
+                    { text: "The Prophet (ﷺ) said, 'O Allah, you are Al-Ghafur (the Forgiving), you love to forgive, so forgive me.'", source: "Tirmidhi" }
+                ],
+                reflection: "Al-Ghafur is a name of hope and a source of motivation. It reminds us that no matter how great our sins, Allah's forgiveness is greater. This name encourages a believer to seek forgiveness regularly and to never despair of Allah's mercy. It teaches us that true forgiveness comes from Him, and that we should always turn to Him for pardon."
+            },
+            { id: 35, name: "Ash-Shakur", arabic: "الشَّكُورُ", transliteration: "Ash-Shakur", translation: "The Appreciative", category: "Mercy & Forgiveness",
+                description: "Ash-Shakur is the One who appreciates and rewards a small act of gratitude or goodness with great rewards. He appreciates the smallest of deeds and multiplies their reward.",
+                arabic_root: "From the root sha-ka-ra (ش ك ر), meaning to thank, to appreciate, or to be grateful. The name Ash-Shakur signifies a continuous appreciation and a great reward for gratitude.",
+                quran_verses: [
+                    { arabic_text: "وَاللَّهُ شَاكِرٌ عَلِيمٌ", english_translation: "And Allah is Appreciative and All-Knowing.” — (Qur'an 2:158)" }
+                ],
+                hadith: [
+                    { text: "A prostitute was forgiven because she passed by a dog panting near a well and, seeing that it was about to die of thirst, she took off her shoe, tied it with her head-cover, and drew out some water for it. So, Allah forgave her because of that.", source: "Bukhari" }
+                ],
+                reflection: "Ash-Shakur reminds us that no act of kindness or good deed, no matter how small, is ever overlooked by Allah. This name encourages us to be sincere in our actions, knowing that even the smallest effort will be appreciated and rewarded. It motivates a believer to do good and to be grateful, as a person who is grateful to Allah is also grateful to His creation."
+            },
+            { id: 42, name: "Al-Karim", arabic: "الْكَرِيمُ", transliteration: "Al-Karim", translation: "The Generous", category: "Mercy & Forgiveness",
+                description: "Al-Karim is the One who gives generously, without measure, and gives to those who deserve it and those who do not. His generosity is limitless.",
+                arabic_root: "From the root ka-ra-ma (ك ر م), meaning to be noble, generous, or honorable. The name Al-Karim signifies an abundance of generosity and kindness.",
+                quran_verses: [
+                    { arabic_text: "يَا أَيُّهَا الْإِنْسَانُ مَا غَرَّكَ بِرَبِّكَ الْكَرِيمِ", english_translation: "O mankind, what has deceived you concerning your Generous Lord?” — (Qur'an 82:6)" }
+                ],
+                hadith: [
+                    { text: "Allah is Generous and loves generosity in all affairs.", source: "Tirmidhi" }
+                ],
+                reflection: "Al-Karim inspires us to be generous and to give to others without expecting anything in return. It reminds us that Allah's generosity is boundless and that He gives to everyone, regardless of their actions. This name encourages a believer to be a source of kindness and generosity in their community, reflecting the divine attribute of Al-Karim."
+            },
+            { id: 46, name: "Al-Hakim", arabic: "الْحَكِيمُ", transliteration: "Al-Hakim", translation: "The Wise", category: "Knowledge & Wisdom",
+                description: "Al-Hakim is the One who is wise in all His commands, actions, and judgments. His wisdom is perfect and without fault.",
+                arabic_root: "From the root ha-ka-ma (ح ك م), meaning to judge, to rule, or to be wise. The name Al-Hakim signifies perfect and absolute wisdom.",
+                quran_verses: [
+                    { arabic_text: "وَإِنَّ اللَّهَ لَعَلِيمٌ حَكِيمٌ", english_translation: "And indeed, Allah is All-Knowing, All-Wise.” — (Qur'an 4:11)" }
+                ],
+                hadith: [
+                    { text: "When a man says, 'La Hawla wa la Quwwata illa billah' (There is no might and no power except with Allah), it is a treasure from the treasures of Paradise.", source: "Bukhari" }
+                ],
+                reflection: "Al-Hakim teaches us to trust in Allah's wisdom, even when we don't understand His plan. It reminds us that there is a purpose behind everything that happens, both good and bad. This name encourages a believer to submit to Allah's will, knowing that His wisdom is perfect and that He knows what is best for us. It also reminds us to seek wisdom in our own lives, as it is a divine attribute."
+            },
+            { id: 47, name: "Al-Wadud", arabic: "الْوَدُودُ", transliteration: "Al-Wadud", translation: "The Loving", category: "Mercy & Forgiveness",
+                description: "Al-Wadud is the One who loves His servants and is worthy of love. He is the source of all love and affection.",
+                arabic_root: "From the root wa-da-da (و د د), meaning to love, to be friendly, or to have affection. The name Al-Wadud signifies a deep and unconditional love.",
+                quran_verses: [
+                    { arabic_text: "إِنَّ رَبِّي رَحِيمٌ وَدُودٌ", english_translation: "Indeed, my Lord is Merciful and Loving.” — (Qur'an 11:90)" }
+                ],
+                hadith: [
+                    { text: "When Allah loves a servant, He calls out to Jibril (Gabriel) and says, 'I love so and so, so love him.' Jibril then calls out to the angels of the heavens, 'Allah loves so and so, so love him.' Then the love for that servant is placed on the earth, and they are loved by all of creation.", source: "Bukhari" }
+                ],
+                reflection: "Al-Wadud reminds us that Allah loves us and that our love for Him is a source of immense reward. It encourages us to strengthen our relationship with Allah by seeking His love and being grateful for the love He has given us. This name also encourages us to be a source of love and affection for others, as it is a divine attribute."
+            },
+            { id: 52, name: "Al-Wakil", arabic: "الْوَكِيلُ", transliteration: "Al-Wakil", translation: "The Trustee", category: "Protection & Guidance",
+                description: "Al-Wakil is the One to whom all affairs are entrusted. When a person trusts in Allah, they are relying on the ultimate trustee.",
+                arabic_root: "From the root wa-ka-la (و ك ل), meaning to entrust, to rely on, or to be a guardian. The name Al-Wakil signifies the one who is the ultimate trustee and reliance.",
+                quran_verses: [
+                    { arabic_text: "فَإِذَا عَزَمْتَ فَتَوَكَّلْ عَلَى اللَّهِ ۚ إِنَّ اللَّهَ يُحِبُّ الْمُتَوَكِّلِينَ", english_translation: "Then when you have decided, rely upon Allah. Indeed, Allah loves those who rely upon Him.” — (Qur'an 3:159)" }
+                ],
+                hadith: [
+                    { text: "If you were to rely on Allah with the reliance He deserves, He would provide for you just as He provides for the birds.", source: "Tirmidhi" }
+                ],
+                reflection: "Al-Wakil provides peace of mind to a believer, knowing that they can place their trust in Allah for all of their affairs. This name encourages us to do our best and then to leave the rest to Allah, knowing that He is the best of planners. It reminds us that our reliance on Him is a source of strength and comfort."
+            },
+            { id: 55, name: "Al-Wali", arabic: "الْوَلِيُّ", transliteration: "Al-Wali", translation: "The Protecting Friend", category: "Protection & Guidance",
+                description: "Al-Wali is the One who is a close protector and supporter of the believers. He is their patron and their friend.",
+                arabic_root: "From the root wa-la-ya (و ل ي), meaning to be close, to be a friend, to be a supporter, or to be a guardian. The name Al-Wali signifies a close and intimate relationship with a believer.",
+                quran_verses: [
+                    { arabic_text: "اللَّهُ وَلِيُّ الَّذِينَ آمَنُوا يُخْرِجُهُم مِّنَ الظُّلُمَاتِ إِلَى النُّورِ", english_translation: "Allah is the protecting friend of those who believe; He brings them out from darkness into the light.” — (Qur'an 2:257)" }
+                ],
+                hadith: [
+                    { text: "Allah's Messenger (ﷺ) said, 'My Lord said, 'Whoever shows enmity to a friend of Mine, I will declare war against him.'", source: "Bukhari" }
+                ],
+                reflection: "Al-Wali provides a sense of security and intimacy with Allah. It reminds us that He is our closest friend and protector, and that we can always turn to Him for help and support. This name encourages us to be close to Allah and to seek His protection in all matters. It is a powerful reminder that our relationship with Allah is personal and intimate."
+            },
+            { id: 79, name: "Al-Barr", arabic: "الْبَرُّ", transliteration: "Al-Barr", translation: "The Beneficent", category: "Mercy & Forgiveness",
+                description: "Al-Barr is the One who is kind and good to His creation. He is the source of all goodness and beneficence.",
+                arabic_root: "From the root ba-ra-ra (ب ر ر), meaning to be kind, good, or righteous. The name Al-Barr signifies an abundance of goodness and kindness.",
+                quran_verses: [
+                    { arabic_text: "إِنَّهُ هُوَ الْبَرُّ الرَّحِيمُ", english_translation: "Indeed, He is Al-Barr, Ar-Rahim.” — (Qur'an 52:28)" }
+                ],
+                hadith: [
+                    { text: "Allah's Messenger (ﷺ) said, 'The believer who mixes with people and is patient with their harm is better than the one who does not mix with them and is not patient with their harm.'", source: "Tirmidhi" }
+                ],
+                reflection: "Al-Barr reminds us that Allah is the ultimate source of all goodness. This name encourages us to be good to others, as it is a reflection of Allah's goodness. It also reminds us that we should be grateful for the countless blessings we have, as they are a manifestation of His beneficence."
+            },
+            { id: 80, name: "At-Tawwab", arabic: "التَّوَّابُ", transliteration: "At-Tawwab", translation: "The Acceptor of Repentance", category: "Mercy & Forgiveness",
+                description: "At-Tawwab is the One who accepts the sincere repentance of His servants. He is the one who pardons sins and returns His servants to a state of purity.",
+                arabic_root: "From the root ta-wa-ba (ت و ب), meaning to repent, to return, or to accept repentance. The name At-Tawwab signifies a continuous acceptance of repentance.",
+                quran_verses: [
+                    { arabic_text: "إِنَّ اللَّهَ يُحِبُّ التَّوَّابِينَ وَيُحِبُّ الْمُتَطَهِّرِينَ", english_translation: "Indeed, Allah loves those who are constantly repentant and loves those who purify themselves.” — (Qur'an 2:222)" }
+                ],
+                hadith: [
+                    { text: "Allah rejoices more over the repentance of one of you than one of you would rejoice over finding his lost camel in a desert.", source: "Bukhari" }
+                ],
+                reflection: "At-Tawwab is a name of great hope. It reminds us that no matter how many times we have sinned, Allah is ready to accept our repentance. This name encourages a believer to never despair of Allah's mercy and to always turn back to Him, as He is the One who accepts our repentance and purifies us from our sins."
+            },
+            { id: 82, name: "Al-'Afuww", arabic: "الْعَفُوُّ", transliteration: "Al-'Afuww", translation: "The Pardoner", category: "Mercy & Forgiveness",
+                description: "Al-'Afuww is the One who pardons and forgives sins without any punishment. He is the one who forgives and wipes away sins, even before repentance.",
+                arabic_root: "From the root a-fa-a (ع ف و), meaning to pardon, to forgive, or to wipe away. The name Al-'Afuww signifies a complete and total pardon of sins.",
+                quran_verses: [
+                    { arabic_text: "إِنَّ اللَّهَ كَانَ عَفُوًّا غَفُورًا", english_translation: "Indeed, Allah is ever Pardoning and Forgiving.” — (Qur'an 4:43)" }
+                ],
+                hadith: [
+                    { text: "Aisha (ra) said: I asked the Messenger of Allah, 'If I knew what night Laylatul-Qadr was, what should I say in it?' He replied, 'Say: Allahumma innaka 'afuwwun tuhibbul 'afwa fa'fu 'anni.' (O Allah, You are The Pardoner, You love to pardon, so pardon me).", source: "Tirmidhi" }
+                ],
+                reflection: "Al-'Afuww reminds us that Allah's pardon is vast and that He can wipe away our sins as if they never happened. This name encourages a believer to seek pardon from Allah and to also be forgiving towards others. It is a powerful reminder that our forgiveness of others is a reflection of Allah's forgiveness for us."
+            },
+            { id: 83, name: "Ar-Ra'uf", arabic: "الرَّؤُوفُ", transliteration: "Ar-Ra'uf", translation: "The Kind", category: "Mercy & Forgiveness",
+                description: "Ar-Ra'uf is the One who is extremely kind and compassionate to His creation. His kindness is gentle and loving.",
+                arabic_root: "From the root ra-a-fa (ر أ ف), meaning to be kind, compassionate, or loving. The name Ar-Ra'uf signifies an abundance of kindness and mercy.",
+                quran_verses: [
+                    { arabic_text: "وَيُحَذِّرُكُمُ اللَّهُ نَفْسَهُ ۗ وَاللَّهُ رَءُوفٌ بِالْعِبَادِ", english_translation: "And Allah warns you of Himself, and Allah is Kind to His servants.” — (Qur'an 3:30)" }
+                ],
+                hadith: [
+                    { text: "Allah is Kind and loves kindness in all matters.", source: "Bukhari" }
+                ],
+                reflection: "Ar-Ra'uf teaches us to be kind and compassionate to others, as it is a reflection of Allah's kindness. It reminds us that Allah's kindness is a source of comfort and that we can always turn to Him for His loving support. This name encourages us to be a source of kindness and mercy in our own lives."
+            },
+            { id: 86, name: "Al-Muqsit", arabic: "الْمُقْسِطُ", transliteration: "Al-Muqsit", translation: "The Equitable", category: "Justice & Judgment",
+                description: "Al-Muqsit is the One who deals with all things fairly and equitably. His justice is perfect and without fault.",
+                arabic_root: "From the root qa-sa-ta (ق س ط), meaning to be just, to be fair, or to be equitable. The name Al-Muqsit signifies perfect and absolute justice.",
+                quran_verses: [
+                    { arabic_text: "إِنَّ اللَّهَ يُحِبُّ الْمُقْسِطِينَ", english_translation: "Indeed, Allah loves those who act justly.” — (Qur'an 5:42)" }
+                ],
+                hadith: [
+                    { text: "The people who will sit on pulpits of light will be those who were just in their judgment and in their families and in what they were entrusted with.", source: "Muslim" }
+                ],
+                reflection: "Al-Muqsit reminds us that Allah's justice is perfect and that we should always strive to be just in our own lives. This name encourages a believer to act with fairness and equity, in their dealings with others and in their judgments. It is a powerful reminder that we will be judged with perfect justice on the Day of Judgment."
+            },
+            { id: 94, name: "Al-Hadi", arabic: "الْهَادِي", transliteration: "Al-Hadi", translation: "The Guide", category: "Protection & Guidance",
+                description: "Al-Hadi is the One who guides His creation to the right path. His guidance is a gift of His mercy and wisdom.",
+                arabic_root: "From the root ha-da-ya (ه د ي), meaning to guide, to lead, or to show the way. The name Al-Hadi signifies the ultimate guide for all of creation.",
+                quran_verses: [
+                    { arabic_text: "وَكَفَىٰ بِرَبِّكَ هَادِيًا وَنَصِيرًا", english_translation: "And sufficient is your Lord as a guide and a helper.” — (Qur'an 25:31)" }
+                ],
+                hadith: [
+                    { text: "The Prophet (ﷺ) said, 'O Allah, guide me and make me among the rightly guided.'", source: "Tirmidhi" }
+                ],
+                reflection: "Al-Hadi provides comfort to a believer, knowing that Allah is the ultimate guide. It reminds us that our guidance comes from Him and that we should always seek His guidance in all of our affairs. This name encourages us to be grateful for the guidance we have and to strive to be a source of guidance for others."
+            },
+            { id: 98, name: "Ar-Rashid", arabic: "الرَّشِيدُ", transliteration: "Ar-Rashid", translation: "The Guide to the Right Path", category: "Knowledge & Wisdom",
+                description: "Ar-Rashid is the One who guides His creation to the right path and is the source of all wisdom.",
+                arabic_root: "From the root ra-sha-da (ر ش د), meaning to be guided, to be on the right path, or to be wise. The name Ar-Rashid signifies the one who is the ultimate guide to the right path.",
+                quran_verses: [
+                    { arabic_text: "قَالَ لَهُ مُوسَىٰ هَلْ أَتَّبِعُكَ عَلَىٰ أَن تُعَلِّمَنِ مِمَّا عُلِّمْتَ رُشْدًا", english_translation: "Moses said to him, 'May I follow you on [the condition] that you teach me from what you have been taught of sound judgment?'” — (Qur'an 18:66)" }
+                ],
+                hadith: [
+                    { text: "The Prophet (ﷺ) said, 'My Ummah will never agree on error.'", source: "Tirmidhi" }
+                ],
+                reflection: "Ar-Rashid teaches us that Allah is the source of all sound judgment and wisdom. It reminds us to seek His guidance in all of our decisions, as He is the One who knows what is best for us. This name encourages a believer to be a source of guidance and wisdom for others, as it is a reflection of a divine attribute."
+            },
+            { id: 99, name: "As-Sabur", arabic: "الصَّبُورُ", transliteration: "As-Sabur", translation: "The Patient", category: "Mercy & Forgiveness",
+                description: "As-Sabur is the One who is infinitely patient and does not hasten to punish those who disobey Him. He is patient with the sins of humanity.",
+                arabic_root: "From the root sa-ba-ra (ص ب ر), meaning to be patient, to endure, or to be persevering. The name As-Sabur signifies an abundance of patience and forbearance.",
+                quran_verses: [
+                    { arabic_text: "وَاصْبِرْ فَإِنَّ اللَّهَ لَا يُضِيعُ أَجْرَ الْمُحْسِنِينَ", english_translation: "And be patient, for indeed, Allah does not allow to be lost the reward of those who do good.” — (Qur'an 11:115)" }
+                ],
+                hadith: [
+                    { text: "Allah is All-Forgiving and loves forgiveness, so forgive me.", source: "Tirmidhi" }
+                ],
+                reflection: "As-Sabur teaches us to be patient in our own lives, especially during times of hardship. It reminds us that Allah is patient with us, and that we should be patient with others. This name encourages a believer to endure with patience and perseverance, knowing that our reward is with Allah. It is a powerful reminder that our patience is a reflection of Allah's patience with us."
+            }
+        ];
+
+        const categories = [...new Set(namesData.map(item => item.category))];
+        const categoryCounts = categories.map(category => ({
+            category,
+            count: namesData.filter(item => item.category === category).length
+        }));
+
+        const namesContainer = document.getElementById('names-container');
+        const filterButtonsContainer = document.getElementById('filter-buttons');
+        const modal = document.getElementById('modal');
+        const modalContent = document.getElementById('modal-content');
+        const modalClose = document.getElementById('modal-close');
+        const namesListHeader = document.getElementById('names-list-header');
+
+        let currentFilter = 'All';
+
+        const renderNames = (filter = 'All') => {
+            currentFilter = filter;
+            namesListHeader.textContent = `${filter} Names`;
+            namesContainer.innerHTML = '';
+            const filteredNames = filter === 'All' ? namesData : namesData.filter(name => name.category === filter);
+
+            filteredNames.forEach(name => {
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-lg shadow-md p-4 text-center cursor-pointer hover:shadow-xl hover:transform hover:-translate-y-1 transition-all duration-300';
+                card.innerHTML = `
+                    <h3 class="text-xl font-semibold text-[#4A4A4A]">${name.name}</h3>
+                    <p class="text-[#7E8A97]">${name.translation}</p>
+                `;
+                card.addEventListener('click', () => openModal(name));
+                namesContainer.appendChild(card);
+            });
+        };
+
+        const renderFilterButtons = () => {
+            const allButton = document.createElement('button');
+            allButton.textContent = 'All';
+            allButton.className = 'px-4 py-2 rounded-full text-sm font-semibold transition-colors duration-300 bg-[#8DB38B] text-white';
+            allButton.addEventListener('click', () => {
+                renderNames('All');
+                updateActiveButton(allButton);
+            });
+            filterButtonsContainer.appendChild(allButton);
+            updateActiveButton(allButton);
+
+            categories.forEach(category => {
+                const button = document.createElement('button');
+                button.textContent = category;
+                button.className = 'px-4 py-2 rounded-full text-sm font-semibold transition-colors duration-300 bg-gray-200 text-gray-700 hover:bg-gray-300';
+                button.addEventListener('click', () => {
+                    renderNames(category);
+                    updateActiveButton(button);
+                });
+                filterButtonsContainer.appendChild(button);
+            });
+        };
+        
+        const updateActiveButton = (activeButton) => {
+            const buttons = filterButtonsContainer.querySelectorAll('button');
+            buttons.forEach(button => {
+                button.className = 'px-4 py-2 rounded-full text-sm font-semibold transition-colors duration-300 bg-gray-200 text-gray-700 hover:bg-gray-300';
+            });
+            activeButton.className = 'px-4 py-2 rounded-full text-sm font-semibold transition-colors duration-300 bg-[#8DB38B] text-white';
+        };
+
+        const openModal = (name) => {
+            document.getElementById('modal-title').textContent = name.name;
+            document.getElementById('modal-transliteration').textContent = name.transliteration;
+            document.getElementById('modal-arabic').textContent = name.arabic;
+            document.getElementById('modal-description').textContent = name.description;
+            document.getElementById('modal-arabic-root').textContent = name.arabic_root;
+            document.getElementById('modal-reflection').textContent = name.reflection;
+
+            const quranMentions = document.getElementById('modal-quran-mentions');
+            quranMentions.innerHTML = '';
+            name.quran_verses.forEach(verse => {
+                const verseDiv = document.createElement('div');
+                verseDiv.innerHTML = `
+                    <p class="text-right text-lg font-semibold text-[#4A4A4A]">${verse.arabic_text}</p>
+                    <p class="text-sm italic text-gray-600 mt-1">${verse.english_translation}</p>
+                `;
+                quranMentions.appendChild(verseDiv);
+            });
+
+            const hadithMentions = document.getElementById('modal-hadith-mentions');
+            hadithMentions.innerHTML = '';
+            if (name.hadith && name.hadith.length > 0) {
+                name.hadith.forEach(h => {
+                    const hadithDiv = document.createElement('div');
+                    hadithDiv.className = 'border-l-4 border-[#BFD8BF] pl-4 italic text-gray-600';
+                    hadithDiv.innerHTML = `<p>${h.text} - ${h.source}</p>`;
+                    hadithMentions.appendChild(hadithDiv);
+                });
+            }
+
+            modal.classList.remove('opacity-0', 'pointer-events-none');
+            modalContent.classList.remove('scale-95');
+        };
+
+        const closeModal = () => {
+            modal.classList.add('opacity-0', 'pointer-events-none');
+            modalContent.classList.add('scale-95');
+        };
+
+        modalClose.addEventListener('click', closeModal);
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) {
+                closeModal();
+            }
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeModal();
+            }
+        });
+
+        const ctx = document.getElementById('namesChart').getContext('2d');
+        const namesChart = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: categoryCounts.map(c => c.category),
+                datasets: [{
+                    data: categoryCounts.map(c => c.count),
+                    backgroundColor: ['#8DB38B', '#BFD8BF', '#4A4A4A', '#7E8A97', '#D3D3D3', '#A9A9A9'],
+                    borderColor: '#FFFFFF',
+                    borderWidth: 3,
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '70%',
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    tooltip: {
+                        callbacks: {
+                            title: function(tooltipItems) {
+                                const item = tooltipItems[0];
+                                let label = item.chart.data.labels[item.dataIndex];
+                                return Array.isArray(label) ? label.join(' ') : label;
+                            }
+                        }
+                    }
+                },
+                onClick: (evt, elements) => {
+                    if (elements.length > 0) {
+                        const clickedIndex = elements[0].index;
+                        const category = namesChart.data.labels[clickedIndex];
+                        renderNames(category);
+                        const buttonToActivate = Array.from(filterButtonsContainer.querySelectorAll('button')).find(btn => btn.textContent === category);
+                        if(buttonToActivate) updateActiveButton(buttonToActivate);
+                    }
+                }
+            }
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            renderFilterButtons();
+            renderNames();
+        });
+    </script>
+</body>
+</html>
